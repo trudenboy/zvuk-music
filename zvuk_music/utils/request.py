@@ -242,7 +242,7 @@ class Request:
             data = json.loads(decoded_s, object_hook=Request._object_hook)
 
         except UnicodeDecodeError as e:
-            logger.debug("Logging raw invalid UTF-8 response:\n%r", json_data)
+            logger.debug("Invalid UTF-8 response (%d bytes)", len(json_data))
             raise ZvukMusicError("Server response could not be decoded using UTF-8") from e
         except json.JSONDecodeError as e:
             # Check HTML response (bot protection)
