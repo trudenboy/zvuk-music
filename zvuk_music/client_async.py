@@ -127,6 +127,11 @@ class ClientAsync:
             "Origin": "https://zvuk.com",
         }
         response = requests.get(f"{TINY_API_URL}/profile", headers=headers)
+        logger.debug(
+            "Zvuk anonymous token request: GET %s -> HTTP %s",
+            f"{TINY_API_URL}/profile",
+            response.status_code,
+        )
         response.raise_for_status()
         data = response.json()
         return str(data["result"]["token"])
@@ -147,6 +152,7 @@ class ClientAsync:
         профиля заблокирован анти-бот защитой, токен проверяется через GraphQL,
         а профиль остаётся недоступным.
         """
+        logger.debug("Initializing Zvuk client")
         try:
             await self.get_profile()
         except BotDetectedError:

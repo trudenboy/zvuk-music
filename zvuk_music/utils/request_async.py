@@ -12,7 +12,9 @@ import json
 import keyword
 import logging
 import re
+import time
 from typing import TYPE_CHECKING, Any, Dict, Optional, Union
+from urllib.parse import urlsplit
 
 import aiofiles
 import aiohttp
@@ -61,6 +63,18 @@ class _DefaultTimeout:
 
 default_timeout = _DefaultTimeout()
 TimeoutType = Union[int, float, _DefaultTimeout]
+
+
+def _safe_url_for_log(url: object) -> str:
+    """Return a URL without query or fragment for safe debug logging."""
+    raw = str(url)
+    try:
+        parsed = urlsplit(raw)
+    except ValueError:
+        return raw.split("?", 1)[0].split("#", 1)[0]
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+    return raw.split("?", 1)[0].split("#", 1)[0]
 
 
 class Request:
@@ -284,6 +298,11 @@ class Request:
         if isinstance(request_url, str) and request_url:
             kwargs["headers"].setdefault("Referer", request_url)
 
+        method = str(args[0]) if args else "GET"
+        safe_url = _safe_url_for_log(request_url) if request_url is not None else "<unknown>"
+        logger.debug("Zvuk API request: %s %s", method, safe_url)
+        started = time.monotonic()
+
         if kwargs.get("timeout") is default_timeout or kwargs.get("timeout") is None:
             kwargs["timeout"] = aiohttp.ClientTimeout(total=self._timeout)
         else:
@@ -294,9 +313,32 @@ class Request:
                 resp = _resp
                 content = await resp.read()
         except asyncio.TimeoutError as e:
+            logger.debug(
+                "Zvuk API request timed out after %.0f ms: %s %s",
+                (time.monotonic() - started) * 1000,
+                method,
+                safe_url,
+            )
             raise TimedOutError("Request timed out") from e
         except aiohttp.ClientError as e:
+            logger.debug(
+                "Zvuk API request failed after %.0f ms: %s %s: %s",
+                (time.monotonic() - started) * 1000,
+                method,
+                safe_url,
+                e,
+            )
             raise NetworkError(str(e)) from e
+
+        elapsed_ms = (time.monotonic() - started) * 1000
+        logger.debug(
+            "Zvuk API response: %s %s -> HTTP %s in %.0f ms (%d bytes)",
+            method,
+            safe_url,
+            resp.status,
+            elapsed_ms,
+            len(content),
+        )
 
         if 200 <= resp.status <= 299:
             return bytes(content)
@@ -305,6 +347,15 @@ class Request:
         # challenge page instead of a JSON error.
         is_html = b"<html" in bytes(content[:200]).lower()
         if resp.status == 418 or (is_html and resp.status != 404):
+            referer = kwargs["headers"].get("Referer")
+            logger.debug(
+                "Zvuk anti-bot response: HTTP %s for %s %s (x-sp-crid=%s, referer=%s)",
+                resp.status,
+                method,
+                safe_url,
+                resp.headers.get("x-sp-crid", "n/a"),
+                _safe_url_for_log(referer) if referer else "-",
+            )
             raise BotDetectedError(
                 f"Request blocked by Zvuk anti-bot protection (HTTP {resp.status})"
             )
@@ -369,6 +420,14 @@ class Request:
         if variables:
             payload["variables"] = variables
 
+        operation_label = operation_name or "<anonymous>"
+        logger.debug(
+            "Zvuk GraphQL request: %s (%d chars, variables=%s)",
+            operation_label,
+            len(query),
+            list(variables) if variables else [],
+        )
+
         result = await self._request_wrapper(
             "POST",
             API_URL,
@@ -380,6 +439,11 @@ class Request:
         response = self._parse(result)
 
         if response and response.has_errors():
+            logger.debug(
+                "Zvuk GraphQL %s returned errors: %s",
+                operation_label,
+                response.errors,
+            )
             raise GraphQLError(
                 "GraphQL request failed",
                 errors=response.errors,
