@@ -41,7 +41,6 @@ DEFAULT_TIMEOUT = 10.0
 DEFAULT_HEADERS = {
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
-    "Referer": "https://zvuk.com/",
     "Origin": "https://zvuk.com",
 }
 
@@ -278,6 +277,12 @@ class Request:
 
         kwargs["headers"]["User-Agent"] = self._user_agent
         kwargs["headers"].update(self.headers)
+
+        # ServicePipe rejects the root site URL as Referer on REST endpoints;
+        # use the request URL itself, mirroring browser navigation.
+        request_url = args[1] if len(args) > 1 else kwargs.get("url")
+        if isinstance(request_url, str) and request_url:
+            kwargs["headers"].setdefault("Referer", request_url)
 
         if kwargs.get("timeout") is default_timeout or kwargs.get("timeout") is None:
             kwargs["timeout"] = aiohttp.ClientTimeout(total=self._timeout)

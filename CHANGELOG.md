@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.4] - 2026-12-16
+
+### Fixed
+
+- REST and GraphQL requests now send the request URL as `Referer` instead of the root `https://zvuk.com/` URL, avoiding HTTP 418 responses from Zvuk's ServicePipe anti-bot protection on REST endpoints such as `/api/tiny/*`
+- `get_anonymous_token()` sends the profile endpoint URL as `Referer`
+
 ## [0.6.3] - 2026-10-07
 
 ### Added
