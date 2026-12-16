@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from zvuk_music.exceptions import BotDetectedError, GraphQLError
+from zvuk_music.exceptions import BotDetectedError, GraphQLError, ZvukMusicError
 from zvuk_music.utils.request import Request
 from zvuk_music.utils.request_async import Request as AsyncRequest
 
@@ -123,3 +123,15 @@ async def test_async_graphql_logs_operation_name(caplog) -> None:
         await request_obj.graphql("query getStream { __typename }", operation_name="getStream")
 
     assert "Zvuk GraphQL request: getStream" in caplog.text
+
+
+def test_invalid_utf8_response_does_not_log_body(caplog) -> None:
+    """Invalid UTF-8 responses log only their size, never the raw body."""
+    caplog.set_level(logging.DEBUG, logger="zvuk_music.utils.request")
+    request_obj = Request()
+
+    with pytest.raises(ZvukMusicError):
+        request_obj._parse(b"\xff\xfe secret-body \xff")
+
+    assert "secret-body" not in caplog.text
+    assert "Invalid UTF-8 response" in caplog.text

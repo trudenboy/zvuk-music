@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.6] - 2026-12-16
+
+### Fixed
+
+- Invalid UTF-8 responses now log only the response size instead of dumping raw response bytes, keeping response bodies and credentials out of debug logs
+
 ## [0.6.5] - 2026-12-16
 
 ### Added
