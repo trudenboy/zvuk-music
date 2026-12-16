@@ -5,6 +5,13 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.6.4] - 2026-12-16
+
+### Исправлено
+
+- REST- и GraphQL-запросы теперь отправляют в `Referer` URL самого запроса вместо корневого `https://zvuk.com/`, что устраняет ответы HTTP 418 от антибот-защиты ServicePipe на REST-эндпоинтах вроде `/api/tiny/*`
+- `get_anonymous_token()` отправляет в `Referer` URL эндпоинта профиля
+
 ## [0.6.3] - 2026-10-07
 
 ### Добавлено
